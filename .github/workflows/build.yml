@@ -1,5 +1,4 @@
-
-name: Build ToracoKey AI v0.49.0
+name: Build ToracoKey AI - Improved Version
 
 on:
   workflow_dispatch:
@@ -39,12 +38,12 @@ jobs:
         with:
           gradle-version: '8.11.1'
 
-      - name: Extract Android project
+      - name: Extract improved Android project
         shell: bash
         run: |
           set -euo pipefail
 
-          ZIP="ToracoKeyAI_v0.49.0_Predictive_Typing.zip"
+          ZIP="ToracoKeyAI_Improved_Source.zip"
 
           if [ ! -f "$ZIP" ]; then
             echo "::error::Project ZIP not found: $ZIP"
@@ -117,7 +116,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: ToracoKeyAI-v0.49.0-debug
+          name: ToracoKeyAI-Improved-debug
           path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
