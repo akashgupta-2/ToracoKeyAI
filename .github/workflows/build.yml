@@ -43,7 +43,7 @@ jobs:
         run: |
           set -euo pipefail
 
-          ZIP="ToracoKeyAl_v0.50.0_Source.zip"
+          ZIP="ToracoKeyAI_v0.50.0_Source.zip"
 
           if [ ! -f "$ZIP" ]; then
             echo "::error::Project ZIP not found: $ZIP"
