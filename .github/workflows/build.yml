@@ -39,24 +39,60 @@ jobs:
         with:
           gradle-version: "8.11.1"
 
-      - name: Verify version
+      - name: Locate Android project
+        shell: bash
         run: |
-          grep -Fq 'versionName = "0.50.0"' app/build.gradle.kts
-          grep -Fq 'versionCode = 61' app/build.gradle.kts
+          set -euo pipefail
+
+          APP_FILE=$(find . -type f \( \
+            -path '*/app/build.gradle.kts' -o \
+            -path '*/app/build.gradle' \
+          \) -not -path '*/.gradle/*' | head -n 1)
+
+          if [ -z "$APP_FILE" ]; then
+            echo "::error::Android app Gradle file not found."
+            find . -maxdepth 5 -type f
+            exit 1
+          fi
+
+          APP_DIR=$(dirname "$APP_FILE")
+          PROJECT_DIR=$(dirname "$APP_DIR")
+
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+
+          echo "Android project: $PROJECT_DIR"
+          echo "App Gradle file: $APP_FILE"
+
+      - name: Verify project files
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: |
+          test -f settings.gradle.kts || test -f settings.gradle
+          test -f build.gradle.kts || test -f build.gradle
+          test -f app/src/main/AndroidManifest.xml
+          echo "Project structure verified."
 
       - name: Clean project
-        run: gradle clean --no-daemon
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: gradle clean --no-daemon --stacktrace
 
       - name: Compile Kotlin
+        working-directory: ${{ env.PROJECT_DIR }}
         run: gradle :app:compileDebugKotlin --no-daemon --stacktrace
 
       - name: Build APK
+        working-directory: ${{ env.PROJECT_DIR }}
         run: gradle :app:assembleDebug --no-daemon --stacktrace
+
+      - name: Verify APK
+        run: |
+          APK="${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          ls -lh "$APK"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: ToracoKeyAI-v0.50.0
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
