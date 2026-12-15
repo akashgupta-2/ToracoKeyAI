@@ -39,37 +39,47 @@ jobs:
         with:
           gradle-version: "8.11.1"
 
-      - name: Locate Android project
+      - name: Extract v0.50.0 source
         shell: bash
         run: |
           set -euo pipefail
 
-          APP_FILE=$(find . -type f \( \
-            -path '*/app/build.gradle.kts' -o \
-            -path '*/app/build.gradle' \
-          \) -not -path '*/.gradle/*' | head -n 1)
+          ZIP="ToracoKeyAI_v0.50.0_Source.zip"
 
-          if [ -z "$APP_FILE" ]; then
-            echo "::error::Android app Gradle file not found."
-            find . -maxdepth 5 -type f
+          if [ ! -f "$ZIP" ]; then
+            echo "::error::v0.50.0 source ZIP not found in repository root."
+            ls -lah
             exit 1
           fi
 
-          APP_DIR=$(dirname "$APP_FILE")
-          PROJECT_DIR=$(dirname "$APP_DIR")
+          mkdir -p "$RUNNER_TEMP/toracokey-source"
+          unzip -q "$ZIP" -d "$RUNNER_TEMP/toracokey-source"
+
+          APP_FILE=$(find "$RUNNER_TEMP/toracokey-source" \
+            -type f \( \
+              -path '*/app/build.gradle.kts' -o \
+              -path '*/app/build.gradle' \
+            \) | head -n 1)
+
+          if [ -z "$APP_FILE" ]; then
+            echo "::error::Android Gradle project not found inside ZIP."
+            find "$RUNNER_TEMP/toracokey-source" -maxdepth 5 -type f
+            exit 1
+          fi
+
+          PROJECT_DIR=$(dirname "$(dirname "$APP_FILE")")
 
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
-          echo "Android project: $PROJECT_DIR"
-          echo "App Gradle file: $APP_FILE"
+          echo "Found Android project: $PROJECT_DIR"
 
-      - name: Verify project files
+      - name: Verify project structure
         working-directory: ${{ env.PROJECT_DIR }}
         run: |
+          set -e
+          test -f app/src/main/AndroidManifest.xml
           test -f settings.gradle.kts || test -f settings.gradle
           test -f build.gradle.kts || test -f build.gradle
-          test -f app/src/main/AndroidManifest.xml
-          echo "Project structure verified."
 
       - name: Clean project
         working-directory: ${{ env.PROJECT_DIR }}
@@ -77,11 +87,15 @@ jobs:
 
       - name: Compile Kotlin
         working-directory: ${{ env.PROJECT_DIR }}
-        run: gradle :app:compileDebugKotlin --no-daemon --stacktrace
+        run: |
+          gradle :app:compileDebugKotlin \
+            --no-daemon --stacktrace
 
       - name: Build APK
         working-directory: ${{ env.PROJECT_DIR }}
-        run: gradle :app:assembleDebug --no-daemon --stacktrace
+        run: |
+          gradle :app:assembleDebug \
+            --no-daemon --stacktrace
 
       - name: Verify APK
         run: |
