@@ -57,11 +57,11 @@ jobs:
           unzip -q "$ZIP" -d "$SOURCE_DIR"
 
           echo "Searching extracted archive for Android Gradle project..."
-          find "$SOURCE_DIR" -maxdepth 7 -type f \\
-            \( -name settings.gradle -o -name settings.gradle.kts \\
+          find "$SOURCE_DIR" -maxdepth 7 -type f \
+            \( -name settings.gradle -o -name settings.gradle.kts \
                -o -path '*/app/build.gradle' -o -path '*/app/build.gradle.kts' \) -print
 
-          APP_GRADLE="$(find "$SOURCE_DIR" -type f \\
+          APP_GRADLE="$(find "$SOURCE_DIR" -type f \
             \( -path '*/app/build.gradle' -o -path '*/app/build.gradle.kts' \) -print -quit)"
 
           if [ -z "$APP_GRADLE" ]; then
@@ -70,10 +70,10 @@ jobs:
           fi
 
           PROJECT_DIR="$(dirname "$(dirname "$APP_GRADLE")")"
-          if [ ! -f "$PROJECT_DIR/settings.gradle" ] && \\
+          if [ ! -f "$PROJECT_DIR/settings.gradle" ] && \
              [ ! -f "$PROJECT_DIR/settings.gradle.kts" ]; then
             echo "::error::Gradle settings file not found beside the app module."
-            find "$SOURCE_DIR" -type f \\
+            find "$SOURCE_DIR" -type f \
               \( -name settings.gradle -o -name settings.gradle.kts \) -print
             exit 1
           fi
@@ -108,7 +108,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          APK="$(find app/build/outputs/apk -type f -name '*.apk' \\
+          APK="$(find app/build/outputs/apk -type f -name '*.apk' \
             ! -name '*-androidTest*.apk' -print -quit)"
           if [ -z "$APK" ] || [ ! -s "$APK" ]; then
             echo "::error::No non-empty APK was produced."
