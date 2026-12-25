@@ -1,4 +1,4 @@
-name: Build ToracoKey AI v0.50.0
+name: Build ToracoKey AI v0.51.0
 
 on:
   workflow_dispatch:
@@ -23,7 +23,7 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: '17'
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
@@ -38,57 +38,48 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: "8.11.1"
+          gradle-version: '8.11.1'
 
-      - name: Extract and locate Android project
+      - name: Extract v0.51.0 source archive
         shell: bash
         run: |
           set -euo pipefail
-          ZIP="ToracoKeyAI_v0.50.0_Source.zip"
+          ZIP="ToracoKeyAI_v0.51.0_Source.zip"
           if [ ! -f "$ZIP" ]; then
-            echo "::error::Expected source archive not found: $ZIP"
+            echo "::error::Missing $ZIP in repository root. Upload the release source ZIP first."
             ls -lah
             exit 1
           fi
-
           unzip -t "$ZIP"
-          SOURCE_DIR="$RUNNER_TEMP/toracokey-source"
-          mkdir -p "$SOURCE_DIR"
-          unzip -q "$ZIP" -d "$SOURCE_DIR"
+          mkdir -p "$RUNNER_TEMP/toracokey-source"
+          unzip -q "$ZIP" -d "$RUNNER_TEMP/toracokey-source"
 
-          echo "Searching extracted archive for Android Gradle project..."
-          find "$SOURCE_DIR" -maxdepth 7 -type f \
-            \( -name settings.gradle -o -name settings.gradle.kts \
-               -o -path '*/app/build.gradle' -o -path '*/app/build.gradle.kts' \) -print
-
-          APP_GRADLE="$(find "$SOURCE_DIR" -type f \
-            \( -path '*/app/build.gradle' -o -path '*/app/build.gradle.kts' \) -print -quit)"
-
+          APP_GRADLE="$(find "$RUNNER_TEMP/toracokey-source" -type f \
+            \( -path '*/app/build.gradle.kts' -o -path '*/app/build.gradle' \) \
+            -print -quit)"
           if [ -z "$APP_GRADLE" ]; then
-            echo "::error::No app/build.gradle(.kts) found inside the source ZIP."
+            echo "::error::Android app Gradle file not found in source ZIP."
+            find "$RUNNER_TEMP/toracokey-source" -maxdepth 6 -type f | sort | head -150
             exit 1
           fi
-
           PROJECT_DIR="$(dirname "$(dirname "$APP_GRADLE")")"
-          if [ ! -f "$PROJECT_DIR/settings.gradle" ] && \
-             [ ! -f "$PROJECT_DIR/settings.gradle.kts" ]; then
-            echo "::error::Gradle settings file not found beside the app module."
-            find "$SOURCE_DIR" -type f \
-              \( -name settings.gradle -o -name settings.gradle.kts \) -print
+          if [ ! -f "$PROJECT_DIR/settings.gradle.kts" ] && [ ! -f "$PROJECT_DIR/settings.gradle" ]; then
+            echo "::error::Gradle settings file not found at detected project root: $PROJECT_DIR"
             exit 1
           fi
-
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-          echo "Detected project root: $PROJECT_DIR"
+          echo "Detected project: $PROJECT_DIR"
 
-      - name: Verify Android project
+      - name: Verify release version and project structure
         working-directory: ${{ env.PROJECT_DIR }}
         shell: bash
         run: |
           set -euo pipefail
           test -f app/src/main/AndroidManifest.xml
-          test -f build.gradle || test -f build.gradle.kts
-          test -f app/build.gradle || test -f app/build.gradle.kts
+          grep -Fq 'versionName = "0.51.0"' app/build.gradle.kts
+          grep -Fq 'versionCode = 62' app/build.gradle.kts
+          grep -Fq 'const val APP_VERSION = "0.51.0"' app/src/main/java/com/toracokey/ai/DeviceControl.kt
+          echo "ToracoKey AI v0.51.0 (62) verified."
 
       - name: Build debug APK
         working-directory: ${{ env.PROJECT_DIR }}
@@ -97,31 +88,27 @@ jobs:
           set -euo pipefail
           if [ -f ./gradlew ]; then
             chmod +x ./gradlew
-            ./gradlew :app:assembleDebug --no-daemon --stacktrace
+            ./gradlew :app:assembleDebug --no-daemon --stacktrace --console=plain
           else
-            gradle :app:assembleDebug --no-daemon --stacktrace
+            gradle :app:assembleDebug --no-daemon --stacktrace --console=plain
           fi
 
-      - name: Locate and verify APK
+      - name: Verify APK
         id: apk
         working-directory: ${{ env.PROJECT_DIR }}
         shell: bash
         run: |
           set -euo pipefail
-          APK="$(find app/build/outputs/apk -type f -name '*.apk' \
-            ! -name '*-androidTest*.apk' -print -quit)"
-          if [ -z "$APK" ] || [ ! -s "$APK" ]; then
-            echo "::error::No non-empty APK was produced."
-            exit 1
-          fi
-          echo "apk_path=$APK" >> "$GITHUB_OUTPUT"
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          echo "APK_PATH=$PROJECT_DIR/$APK" >> "$GITHUB_OUTPUT"
           sha256sum "$APK"
           ls -lh "$APK"
 
-      - name: Upload APK
+      - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: ToracoKeyAI-v0.50.0-debug
-          path: ${{ env.PROJECT_DIR }}/${{ steps.apk.outputs.apk_path }}
+          name: ToracoKeyAI-v0.51.0-debug
+          path: ${{ steps.apk.outputs.APK_PATH }}
           if-no-files-found: error
           retention-days: 14
